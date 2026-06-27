@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="id" class="h-full">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <title>Tracer-Vault — Inventori Bal Uang BTN</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter','system-ui','sans-serif'] },
+          colors: { slate: { 850:'#172033', 950:'#0b1120' } },
+          boxShadow: {
+            'glow-em':   '0 0 20px rgba(52,211,153,0.25)',
+            'glow-rose': '0 0 20px rgba(251,113,133,0.25)',
+            'glow-btn':  '0 0 24px rgba(251,191,36,0.20)',
+          },
+          keyframes: {
+            'fade-up':  {'0%':{opacity:'0',transform:'translateY(14px)'},'100%':{opacity:'1',transform:'translateY(0)'}},
+            'fade-in':  {'0%':{opacity:'0'},'100%':{opacity:'1'}},
+            'slide-up': {'0%':{opacity:'0',transform:'translateY(40px)'},'100%':{opacity:'1',transform:'translateY(0)'}},
+            'pulse-ring':{'0%,100%':{transform:'scale(1)',opacity:'1'},'50%':{transform:'scale(1.15)',opacity:'.7'}},
+            'shimmer':  {'0%':{backgroundPosition:'-400px 0'},'100%':{backgroundPosition:'400px 0'}},
+          },
+          animation: {
+            'fade-up':    'fade-up 0.3s ease both',
+            'fade-in':    'fade-in 0.2s ease both',
+            'slide-up':   'slide-up 0.35s cubic-bezier(.16,1,.3,1) both',
+            'pulse-ring': 'pulse-ring 2s ease infinite',
+            'shimmer':    'shimmer 1.6s linear infinite',
+          }
+        }
+      }
+    }
+  </script>
+
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+
+  <link rel="stylesheet" href="style.css"/>
+</head>
+
+<body class="h-full bg-slate-950 text-slate-100 font-sans antialiased">
+
+<!-- ═══════════════════════════════════
+     LABEL PRINT AREA (hidden off-screen)
+     Dicetak via JS — 5cm × 20cm landscape
+═══════════════════════════════════ -->
+<div id="print-area" style="position:fixed;left:-9999px;top:-9999px;"></div>
+
+<div class="flex h-full min-h-screen">
+
+  <!-- ── SIDEBAR desktop ── -->
+  <aside class="hidden lg:flex flex-col w-64 xl:w-72 bg-slate-900 border-r border-slate-800 fixed inset-y-0 left-0 z-40">
+
+    <!-- Brand with BTN Logo -->
+    <div class="px-6 py-5 border-b border-slate-800">
+      <div class="flex items-center gap-3">
+        <!-- BTN Logo SVG -->
+        <div class="w-12 h-12 rounded-xl overflow-hidden flex-shrink-0 bg-white flex items-center justify-center shadow-glow-btn p-1">
+          <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" width="44" height="44">
+            <!-- BTN Logo: orange-gold sun rays + blue text -->
+            <circle cx="60" cy="60" r="58" fill="#003399"/>
+            <!-- Sun / radial rays -->
+            <g fill="#F7A800" transform="translate(60,60)">
+              <polygon points="0,-38 4,-18 -4,-18"/>
+              <polygon points="0,-38 4,-18 -4,-18" transform="rotate(45)"/>
+              <polygon points="0,-38 4,-18 -4,-18" transform="rotate(90)"/>
+              <polygon points="0,-38 4,-18 -4,-18" transform="rotate(135)"/>
+              <polygon points="0,-38 4,-18 -4,-18" transform="rotate(180)"/>
+              <polygon points="0,-38 4,-18 -4,-18" transform="rotate(225)"/>
+              <polygon points="0,-38 4,-18 -4,-18" transform="rotate(270)"/>
+              <polygon points="0,-38 4,-18 -4,-18" transform="rotate(315)"/>
+              <circle cx="0" cy="0" r="14" fill="#F7A800"/>
+              <circle cx="0" cy="0" r="9" fill="#003399"/>
+            </g>
+            <!-- BTN Text -->
+            <text x="60" y="100" font-family="Arial Black,sans-serif" font-size="20" font-weight="900" fill="white" text-anchor="middle" letter-spacing="3">BTN</text>
+          </svg>
+        </div>
+        <div>
+          <p class="text-base font-black tracking-tight text-white leading-tight">Tracer-Vault</p>
+          <p class="text-[9px] font-semibold tracking-widest uppercase text-slate-500">Bank BTN · Inventori Kas</p>
+        </div>
+      </div>
+    </div>
+
+    <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+      <button onclick="switchTab('stok')"    id="sb-stok"    class="sidebar-nav-btn active w-full"><i data-lucide="layout-dashboard" class="w-4 h-4"></i><span>Dashboard</span></button>
+      <button onclick="switchTab('tambah')"  id="sb-tambah"  class="sidebar-nav-btn w-full"><i data-lucide="plus-circle" class="w-4 h-4"></i><span>Daftar Bal</span></button>
+      <button onclick="switchTab('riwayat')" id="sb-riwayat" class="sidebar-nav-btn w-full"><i data-lucide="history" class="w-4 h-4"></i><span>Log Transaksi</span></button>
+    </nav>
+
+    <div class="px-4 pb-6">
+      <button onclick="openModal('modal-scan')" class="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-900 font-bold text-sm transition-all shadow-glow-em">
+        <i data-lucide="scan-line" class="w-4 h-4"></i> Scan QR Code
+      </button>
+    </div>
+  </aside>
+
+  <!-- ── MAIN AREA ── -->
+  <div class="flex-1 flex flex-col lg:ml-64 xl:ml-72 min-h-screen">
+
+    <!-- TOP HEADER -->
+    <header class="relative overflow-hidden bg-gradient-to-br from-slate-900 via-slate-850 to-slate-950 border-b border-slate-800">
+      <div class="absolute inset-0 pointer-events-none lg:hidden">
+        <div class="absolute -top-10 -right-10 w-56 h-56 bg-blue-500/8 rounded-full blur-3xl"></div>
+        <div class="absolute top-6 -left-8 w-40 h-40 bg-amber-400/5 rounded-full blur-2xl"></div>
+      </div>
+
+      <div class="relative px-5 pt-5 pb-4 lg:px-8 lg:pt-7 lg:pb-6">
+
+        <!-- Mobile top row -->
+        <div class="flex items-center justify-between mb-5 lg:hidden">
+          <div class="flex items-center gap-3">
+            <!-- BTN logo mini mobile -->
+            <div class="w-9 h-9 rounded-xl overflow-hidden bg-white flex items-center justify-center flex-shrink-0 shadow-glow-btn p-0.5">
+              <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" width="32" height="32">
+                <circle cx="60" cy="60" r="58" fill="#003399"/>
+                <g fill="#F7A800" transform="translate(60,60)">
+                  <polygon points="0,-38 4,-18 -4,-18"/>
+                  <polygon points="0,-38 4,-18 -4,-18" transform="rotate(45)"/>
+                  <polygon points="0,-38 4,-18 -4,-18" transform="rotate(90)"/>
+                  <polygon points="0,-38 4,-18 -4,-18" transform="rotate(135)"/>
+                  <polygon points="0,-38 4,-18 -4,-18" transform="rotate(180)"/>
+                  <polygon points="0,-38 4,-18 -4,-18" transform="rotate(225)"/>
+                  <polygon points="0,-38 4,-18 -4,-18" transform="rotate(270)"/>
+                  <polygon points="0,-38 4,-18 -4,-18" transform="rotate(315)"/>
+                  <circle cx="0" cy="0" r="14" fill="#F7A800"/>
+                  <circle cx="0" cy="0" r="9" fill="#003399"/>
+                </g>
+                <text x="60" y="100" font-family="Arial Black,sans-serif" font-size="20" font-weight="900" fill="white" text-anchor="middle" letter-spacing="3">BTN</text>
+              </svg>
+            </div>
+            <div>
+              <p class="text-sm font-black text-white tracking-tight leading-tight">Tracer-Vault</p>
+              <p class="text-[9px] font-medium tracking-widest uppercase text-slate-500">Bank BTN · Inventori Kas</p>
+            </div>
+          </div>
+          <button onclick="openModal('modal-scan')" class="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold">
+            <i data-lucide="scan-line" class="w-3.5 h-3.5"></i> Scan QR
+          </button>
+        </div>
+
+        <!-- Desktop title -->
+        <div class="hidden lg:flex items-center justify-between mb-6">
+          <div>
+            <p class="text-2xl font-black text-white tracking-tight">Dashboard Kas — Bank BTN</p>
+            <p class="text-sm text-slate-500 mt-0.5" id="header-date-desktop"></p>
+          </div>
+          <button onclick="openModal('modal-scan')" class="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-900 font-bold text-sm transition-all shadow-glow-em">
+            <i data-lucide="scan-line" class="w-4 h-4"></i> Scan QR Code
+          </button>
+        </div>
+
+        <!-- Stat cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="stat-glass">
+            <div class="flex items-center justify-between mb-2">
+              <p class="text-[10px] font-semibold tracking-widest uppercase text-slate-500">Total Bal</p>
+              <div class="w-6 h-6 rounded-md bg-emerald-500/15 flex items-center justify-center"><i data-lucide="package" class="w-3 h-3 text-emerald-400"></i></div>
+            </div>
+            <p class="text-3xl font-black text-white tracking-tight leading-none" id="stat-total-bal">0</p>
+            <p class="text-[10px] text-slate-600 mt-1">bal tersimpan</p>
+          </div>
+          <div class="stat-glass">
+            <div class="flex items-center justify-between mb-2">
+              <p class="text-[10px] font-semibold tracking-widest uppercase text-slate-500">Nilai Kas</p>
+              <div class="w-6 h-6 rounded-md bg-amber-500/15 flex items-center justify-center"><i data-lucide="coins" class="w-3 h-3 text-amber-400"></i></div>
+            </div>
+            <p class="text-xl font-black text-white tracking-tight leading-none truncate" id="stat-nilai">Rp0</p>
+            <p class="text-[10px] text-slate-600 mt-1">total seluruh stok</p>
+          </div>
+          <div class="stat-glass">
+            <div class="flex items-center justify-between mb-2">
+              <p class="text-[10px] font-semibold tracking-widest uppercase text-slate-500">Masuk Hari Ini</p>
+              <div class="w-6 h-6 rounded-md bg-emerald-500/15 flex items-center justify-center"><i data-lucide="trending-up" class="w-3 h-3 text-emerald-400"></i></div>
+            </div>
+            <p class="text-3xl font-black text-emerald-400 tracking-tight leading-none" id="stat-masuk">0</p>
+            <p class="text-[10px] text-slate-600 mt-1">bal masuk</p>
+          </div>
+          <div class="stat-glass">
+            <div class="flex items-center justify-between mb-2">
+              <p class="text-[10px] font-semibold tracking-widest uppercase text-slate-500">Keluar Hari Ini</p>
+              <div class="w-6 h-6 rounded-md bg-rose-500/15 flex items-center justify-center"><i data-lucide="trending-down" class="w-3 h-3 text-rose-400"></i></div>
+            </div>
+            <p class="text-3xl font-black text-rose-400 tracking-tight leading-none" id="stat-keluar">0</p>
+            <p class="text-[10px] text-slate-600 mt-1">bal keluar</p>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- CONTENT -->
+    <main class="flex-1 overflow-y-auto pb-24 lg:pb-8 px-5 lg:px-8 pt-5">
+
+      <!-- ═══ TAB: STOK ═══ -->
+      <section id="tab-stok" class="tab-panel">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-base font-bold text-white">Stok Bal</h2>
+          <select id="filter-denom" onchange="renderStok()" class="text-xs bg-slate-800 border border-slate-700 text-slate-300 rounded-lg px-3 py-2 outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer">
+            <option value="">Semua Denom</option>
+            <option value="100000">Rp100.000</option>
+            <option value="50000">Rp50.000</option>
+            <option value="20000">Rp20.000</option>
+            <option value="10000">Rp10.000</option>
+            <option value="5000">Rp5.000</option>
+            <option value="2000">Rp2.000</option>
+            <option value="1000">Rp1.000</option>
+            <option value="0">Custom/Campuran</option>
+          </select>
+        </div>
+        <div id="stok-list" class="space-y-3"></div>
+      </section>
+
+      <!-- ═══ TAB: TAMBAH ═══ -->
+      <section id="tab-tambah" class="tab-panel hidden">
+        <h2 class="text-base font-bold text-white mb-4">Daftar Bal Baru</h2>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+
+          <!-- Mode selector -->
+          <div class="form-group">
+            <label class="form-label"><i data-lucide="layers" class="w-3.5 h-3.5"></i> Mode Pendaftaran</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="mode-btn-standard" onclick="setMode('standard')"
+                class="mode-btn active py-2.5 rounded-xl border text-sm font-bold transition-all flex items-center justify-center gap-2">
+                <i data-lucide="banknote" class="w-3.5 h-3.5"></i> Denom Tunggal
+              </button>
+              <button id="mode-btn-custom" onclick="setMode('custom')"
+                class="mode-btn py-2.5 rounded-xl border text-sm font-bold transition-all flex items-center justify-center gap-2">
+                <i data-lucide="combine" class="w-3.5 h-3.5"></i> Custom/Campuran
+              </button>
+            </div>
+          </div>
+
+          <!-- ── MODE STANDARD ── -->
+          <div id="section-standard">
+            <div class="form-group">
+              <label class="form-label"><i data-lucide="banknote" class="w-3.5 h-3.5"></i> Denominasi</label>
+              <select id="input-denom" class="form-input">
+                <option value="">— Pilih Denominasi —</option>
+                <option value="100000">Rp100.000 · 1 bal = Rp100 juta</option>
+                <option value="50000">Rp50.000 · 1 bal = Rp50 juta</option>
+                <option value="20000">Rp20.000 · 1 bal = Rp20 juta</option>
+                <option value="10000">Rp10.000 · 1 bal = Rp10 juta</option>
+                <option value="5000">Rp5.000 · 1 bal = Rp5 juta</option>
+                <option value="2000">Rp2.000 · 1 bal = Rp2 juta</option>
+                <option value="1000">Rp1.000 · 1 bal = Rp1 juta</option>
+              </select>
+            </div>
+            <div class="form-group mt-3">
+              <label class="form-label"><i data-lucide="layers" class="w-3.5 h-3.5"></i> Jumlah Bal</label>
+              <input type="number" id="input-jumlah" class="form-input" min="1" placeholder="Contoh: 10"/>
+            </div>
+          </div>
+
+          <!-- ── MODE CUSTOM ── -->
+          <div id="section-custom" class="hidden space-y-3">
+            <div class="rounded-xl bg-amber-500/8 border border-amber-500/20 px-3 py-2.5 flex items-start gap-2">
+              <i data-lucide="info" class="w-3.5 h-3.5 text-amber-400 mt-0.5 flex-shrink-0"></i>
+              <p class="text-xs text-amber-400/80">Isi jumlah lembar untuk setiap denominasi yang ada dalam satu bal campuran. Kosongkan denom yang tidak dipakai.</p>
+            </div>
+
+            <!-- Tabel denom custom -->
+            <div class="rounded-xl bg-slate-800/50 border border-slate-700 overflow-hidden">
+              <div class="grid grid-cols-3 gap-0 px-3 py-2 border-b border-slate-700 bg-slate-800">
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Denominasi</p>
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 text-center">Jml Lembar</p>
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 text-right">Nilai</p>
+              </div>
+              <div id="custom-rows" class="divide-y divide-slate-700/50">
+                <!-- rows injected by JS -->
+              </div>
+            </div>
+
+            <!-- Nama / label bal custom -->
+            <div class="form-group">
+              <label class="form-label"><i data-lucide="tag" class="w-3.5 h-3.5"></i> Label Bal</label>
+              <input type="text" id="input-custom-label" class="form-input" placeholder="Contoh: Bal Campuran Juli"/>
+            </div>
+
+            <!-- Total preview custom -->
+            <div class="rounded-xl bg-slate-800/60 border border-slate-700 px-4 py-3">
+              <div class="flex justify-between items-center mb-1">
+                <p class="text-xs text-slate-500">Total Lembar</p>
+                <p class="text-sm font-bold text-white" id="custom-total-lembar">0 lembar</p>
+              </div>
+              <div class="flex justify-between items-center">
+                <p class="text-xs text-slate-500">Total Nilai</p>
+                <p class="text-sm font-black text-amber-400" id="custom-total-nilai">Rp0</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Fields bersama -->
+          <div class="form-group">
+            <label class="form-label"><i data-lucide="calendar" class="w-3.5 h-3.5"></i> Tanggal Masuk</label>
+            <input type="date" id="input-tanggal" class="form-input"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label"><i data-lucide="message-square" class="w-3.5 h-3.5"></i> Keterangan <span class="text-slate-600 font-normal ml-1">(opsional)</span></label>
+            <input type="text" id="input-ket" class="form-input" placeholder="Misal: Kiriman BI bulan Juli"/>
+          </div>
+
+          <!-- Preview nilai (mode standard) -->
+          <div id="preview-nilai" class="hidden rounded-xl bg-amber-500/10 border border-amber-500/20 px-4 py-3">
+            <div class="flex justify-between items-center">
+              <p class="text-xs font-medium text-amber-400 uppercase tracking-wider">Estimasi Nilai</p>
+              <p id="preview-text" class="text-base font-black text-amber-300"></p>
+            </div>
+            <p class="text-[10px] text-amber-600 mt-1">1 bal = 1.000 lembar = 10 gepok</p>
+          </div>
+
+          <button onclick="tambahBal()" class="w-full flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-900 font-bold text-sm py-3.5 rounded-xl transition-all shadow-glow-em">
+            <i data-lucide="save" class="w-4 h-4"></i> Simpan &amp; Generate QR Code
+          </button>
+        </div>
+      </section>
+
+      <!-- ═══ TAB: RIWAYAT ═══ -->
+      <section id="tab-riwayat" class="tab-panel hidden">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-base font-bold text-white">Log Transaksi</h2>
+          <div class="flex items-center gap-2">
+            <button onclick="exportXlsx()" class="flex items-center gap-1.5 text-xs text-emerald-400 border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 rounded-lg hover:bg-emerald-500/20 active:scale-95 transition-all">
+              <i data-lucide="file-spreadsheet" class="w-3 h-3"></i> Export
+            </button>
+            <button onclick="clearRiwayat()" class="flex items-center gap-1.5 text-xs text-rose-400 border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 rounded-lg hover:bg-rose-500/20 active:scale-95 transition-all">
+              <i data-lucide="trash-2" class="w-3 h-3"></i> Hapus
+            </button>
+          </div>
+        </div>
+
+        <!-- Counter kumulatif -->
+        <div class="grid grid-cols-2 gap-3 mb-4">
+          <div class="rounded-2xl bg-emerald-500/8 border border-emerald-500/20 p-4">
+            <div class="flex items-center gap-2 mb-2">
+              <div class="w-7 h-7 rounded-lg bg-emerald-500/15 flex items-center justify-center"><i data-lucide="arrow-up-circle" class="w-3.5 h-3.5 text-emerald-400"></i></div>
+              <p class="text-[9px] font-semibold tracking-widest uppercase text-emerald-700">Total Masuk</p>
+            </div>
+            <p class="text-3xl font-black text-emerald-400 tracking-tight leading-none" id="log-total-masuk">0</p>
+            <p class="text-[9px] text-emerald-800 mt-1">bal (kumulatif)</p>
+            <p class="text-xs font-bold text-emerald-600 mt-1.5 truncate" id="log-nilai-masuk">Rp0</p>
+          </div>
+          <div class="rounded-2xl bg-rose-500/8 border border-rose-500/20 p-4">
+            <div class="flex items-center gap-2 mb-2">
+              <div class="w-7 h-7 rounded-lg bg-rose-500/15 flex items-center justify-center"><i data-lucide="arrow-down-circle" class="w-3.5 h-3.5 text-rose-400"></i></div>
+              <p class="text-[9px] font-semibold tracking-widest uppercase text-rose-700">Total Keluar</p>
+            </div>
+            <p class="text-3xl font-black text-rose-400 tracking-tight leading-none" id="log-total-keluar">0</p>
+            <p class="text-[9px] text-rose-800 mt-1">bal (kumulatif)</p>
+            <p class="text-xs font-bold text-rose-600 mt-1.5 truncate" id="log-nilai-keluar">Rp0</p>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-slate-900 border border-slate-800 px-4 py-3 mb-4 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <i data-lucide="activity" class="w-3.5 h-3.5 text-slate-500"></i>
+            <p class="text-xs font-semibold text-slate-500">Net Flow</p>
+          </div>
+          <p class="text-sm font-black" id="log-net-flow">+0 bal</p>
+          <p class="text-xs text-slate-600" id="log-total-log">0 transaksi</p>
+        </div>
+
+        <!-- Search -->
+        <div class="relative mb-3">
+          <div class="absolute inset-y-0 left-3 flex items-center pointer-events-none"><i data-lucide="search" class="w-3.5 h-3.5 text-slate-600"></i></div>
+          <input type="text" id="search-riwayat" oninput="filterRiwayat()" placeholder="Cari — denom, kode ID, keterangan…"
+            class="w-full pl-9 pr-4 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-sm text-slate-300 placeholder-slate-700 outline-none focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/20 transition-all"/>
+          <button id="btn-clear-search" onclick="clearSearch()" class="hidden absolute inset-y-0 right-3 flex items-center text-slate-600 hover:text-slate-400">
+            <i data-lucide="x-circle" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+        <p id="search-count" class="text-[10px] text-slate-600 mb-2 px-0.5 hidden"></p>
+        <div id="riwayat-list" class="space-y-2"></div>
+      </section>
+
+    </main>
+
+    <!-- BOTTOM NAV mobile -->
+    <nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-slate-900/95 backdrop-blur-xl border-t border-slate-800">
+      <div class="flex items-center justify-around px-2 py-2 max-w-lg mx-auto">
+        <button onclick="switchTab('stok')"    id="bn-stok"    class="bottom-nav-btn active flex-col"><i data-lucide="layout-dashboard" class="w-5 h-5 mb-0.5"></i><span class="text-[10px] font-semibold">Dashboard</span></button>
+        <div class="relative -top-5">
+          <button onclick="openModal('modal-scan')" class="w-14 h-14 rounded-2xl bg-emerald-500 flex items-center justify-center shadow-glow-em active:scale-90 transition-transform">
+            <i data-lucide="scan-line" class="w-6 h-6 text-slate-900"></i>
+          </button>
+        </div>
+        <button onclick="switchTab('tambah')"  id="bn-tambah"  class="bottom-nav-btn flex-col"><i data-lucide="plus-circle" class="w-5 h-5 mb-0.5"></i><span class="text-[10px] font-semibold">Daftar Bal</span></button>
+        <button onclick="switchTab('riwayat')" id="bn-riwayat" class="bottom-nav-btn flex-col"><i data-lucide="history" class="w-5 h-5 mb-0.5"></i><span class="text-[10px] font-semibold">Riwayat</span></button>
+      </div>
+    </nav>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════
+     MODAL: DETAIL + QR LABEL
+══════════════════════════════════ -->
+<div id="modal-detail" class="modal-overlay" onclick="closeModalOutside(event,'modal-detail')">
+  <div class="modal-box animate-slide-up">
+    <div class="modal-header">
+      <p class="font-bold text-white text-base" id="detail-title">Detail Bal</p>
+      <button onclick="closeModal('modal-detail')" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 transition-all"><i data-lucide="x" class="w-4 h-4"></i></button>
+    </div>
+    <div class="p-5 space-y-5">
+      <div id="detail-info" class="grid grid-cols-2 gap-2 bg-slate-800/60 rounded-xl p-3"></div>
+
+      <!-- QR Label Preview -->
+      <div>
+        <p class="text-[10px] font-semibold tracking-widest uppercase text-slate-500 mb-3 text-center">Preview Label QR (5cm × 20cm)</p>
+        <!-- Label card: 5×20 cm ratio = 1:4 displayed -->
+        <div id="qr-label-preview" class="qr-label-card mx-auto">
+          <!-- filled by JS -->
+        </div>
+        <p class="text-[9px] font-mono text-slate-700 mt-2 text-center" id="qr-hint-text"></p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="transaksiDariDetail('masuk')" class="flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-bold text-sm hover:bg-emerald-500/20 active:scale-95 transition-all">
+          <i data-lucide="arrow-up-circle" class="w-4 h-4"></i> Masuk +1
+        </button>
+        <button onclick="transaksiDariDetail('keluar')" class="flex items-center justify-center gap-2 py-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 font-bold text-sm hover:bg-rose-500/20 active:scale-95 transition-all">
+          <i data-lucide="arrow-down-circle" class="w-4 h-4"></i> Keluar -1
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="printLabel()" class="flex items-center justify-center gap-2 py-3 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-400 font-semibold text-sm hover:bg-blue-500/20 transition-all">
+          <i data-lucide="printer" class="w-4 h-4"></i> Print Label
+        </button>
+        <button onclick="downloadLabel()" class="flex items-center justify-center gap-2 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 font-semibold text-sm transition-all">
+          <i data-lucide="download" class="w-4 h-4"></i> Simpan PNG
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════
+     MODAL: SCAN
+══════════════════════════════════ -->
+<div id="modal-scan" class="modal-overlay" onclick="closeModalOutside(event,'modal-scan')">
+  <div class="modal-box animate-slide-up">
+    <div class="modal-header">
+      <p class="font-bold text-white text-base">Scan QR Code Bal</p>
+      <button onclick="closeScanModal()" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 transition-all"><i data-lucide="x" class="w-4 h-4"></i></button>
+    </div>
+    <div class="p-5 space-y-4">
+      <p class="text-xs text-slate-500 text-center">Arahkan kamera ke QR Code pada label bal uang</p>
+      <div id="scan-reader" class="overflow-hidden rounded-2xl border border-slate-700 bg-black min-h-60"></div>
+      <div id="scan-result" class="hidden animate-fade-up">
+        <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-4 mb-3" id="scan-result-inner"></div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="konfirmasiScan('masuk')" class="flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-bold text-sm hover:bg-emerald-500/20 active:scale-95 transition-all"><i data-lucide="arrow-up-circle" class="w-4 h-4"></i> Bal Masuk</button>
+          <button onclick="konfirmasiScan('keluar')" class="flex items-center justify-center gap-2 py-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 font-bold text-sm hover:bg-rose-500/20 active:scale-95 transition-all"><i data-lucide="arrow-down-circle" class="w-4 h-4"></i> Bal Keluar</button>
+        </div>
+        <button onclick="resetScan()" class="w-full mt-2 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 font-semibold text-sm transition-all flex items-center justify-center gap-2"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Scan Lagi</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════
+     MODAL: KONFIRMASI HAPUS
+══════════════════════════════════ -->
+<div id="modal-confirm-hapus" class="modal-overlay" onclick="closeModalOutside(event,'modal-confirm-hapus')">
+  <div class="modal-box animate-slide-up max-w-sm">
+    <div class="modal-header">
+      <p class="font-bold text-white text-base">Hapus Semua Log?</p>
+      <button onclick="closeModal('modal-confirm-hapus')" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 transition-all"><i data-lucide="x" class="w-4 h-4"></i></button>
+    </div>
+    <div class="p-5 space-y-4">
+      <div class="flex flex-col items-center text-center py-3">
+        <div class="w-14 h-14 rounded-2xl bg-rose-500/12 border border-rose-500/20 flex items-center justify-center mb-3"><i data-lucide="alert-triangle" class="w-7 h-7 text-rose-400"></i></div>
+        <p class="text-sm font-semibold text-white mb-1">Tindakan ini tidak dapat dibatalkan</p>
+        <p class="text-xs text-slate-500">Seluruh log transaksi akan dihapus. Data stok bal <span class="text-emerald-400 font-semibold">tidak</span> terpengaruh.</p>
+      </div>
+      <div class="rounded-xl bg-slate-800/60 border border-slate-700 px-4 py-3 flex items-center justify-between">
+        <span class="text-xs text-slate-500">Log yang akan dihapus</span>
+        <span class="text-sm font-black text-rose-400" id="confirm-log-count">0 transaksi</span>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="closeModal('modal-confirm-hapus')" class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 font-semibold text-sm transition-all">Batal</button>
+        <button onclick="eksekusiHapusLog()" class="py-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 font-bold text-sm transition-all active:scale-95"><i data-lucide="trash-2" class="w-3.5 h-3.5 inline-block mr-1"></i>Hapus Semua</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast-base hidden"></div>
+<script src="app.js"></script>
+</body>
+</html>
